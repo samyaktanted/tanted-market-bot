@@ -257,9 +257,10 @@ def cover(kicker: str, title_lines: List[str], subtitle: str,
         img.paste(logo, (W - MARGIN - 150, 150), logo)
     y = 220
     y = chip(draw, MARGIN, y, kicker) + 70
+    ts = _title_size(draw, title_lines)
     for line in title_lines:
-        draw.text((MARGIN, y), line, font=font(92, True), fill=config.COLOR_TEXT)
-        y += 108
+        draw.text((MARGIN, y), line, font=font(ts, True), fill=config.COLOR_TEXT)
+        y += int(ts * 1.17)
     if subtitle:
         y += 24
         for ln in _wrap(draw, subtitle, font(44), W - 2 * MARGIN):
@@ -275,6 +276,14 @@ def cover(kicker: str, title_lines: List[str], subtitle: str,
     return img
 
 
+def _title_size(draw, lines, size=92, min_size=60) -> int:
+    """Largest headline size (<= size) at which every line fits the width."""
+    while size > min_size and any(
+            draw.textlength(ln, font=font(size, True)) > W - 2 * MARGIN for ln in lines):
+        size -= 4
+    return size
+
+
 def _photo_cover(img: Image.Image, kicker: str, title_lines: List[str],
                  subtitle: str, total: int, hero: Optional[str]) -> Image.Image:
     """Hero cover: full-bleed photo on top, hook text on the navy fade below."""
@@ -284,12 +293,14 @@ def _photo_cover(img: Image.Image, kicker: str, title_lines: List[str],
     if logo is not None:
         img.paste(logo, (W - MARGIN - 120, 60), logo)
     sub_lines = _wrap(draw, subtitle, font(42), W - 2 * MARGIN) if subtitle else []
-    block = 62 + 40 + len(title_lines) * 108 + (20 + len(sub_lines) * 58)
+    ts = _title_size(draw, title_lines)
+    lh = int(ts * 1.17)
+    block = 62 + 40 + len(title_lines) * lh + (20 + len(sub_lines) * 58)
     y = max(560, FOOTER_TOP - 110 - block)
     y = chip(draw, MARGIN, y, kicker) + 40
     for line in title_lines:
-        draw.text((MARGIN, y), line, font=font(92, True), fill=config.COLOR_TEXT)
-        y += 108
+        draw.text((MARGIN, y), line, font=font(ts, True), fill=config.COLOR_TEXT)
+        y += lh
     y += 20
     for ln in sub_lines:
         draw.text((MARGIN, y), ln, font=font(42), fill=config.COLOR_MUTED)

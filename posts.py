@@ -99,7 +99,7 @@ def build_news() -> Tuple[List[Image.Image], str]:
 
 # --- Quiz (with reveal) ---------------------------------------------------
 def build_quiz() -> Tuple[List[Image.Image], str]:
-    q = library.quiz_for_today()
+    q = _fresh("quiz", library.QUIZZES, lambda x: x["q"], lambda x: x["q"])
     opts = q["options"]
     letters = ["A", "B", "C", "D"]
     opt_cards = [(f"{letters[i]}.  {o}", "") for i, o in enumerate(opts)]
@@ -123,8 +123,8 @@ def build_quiz() -> Tuple[List[Image.Image], str]:
 
 # --- Jargon buster / term of the day -------------------------------------
 def build_term() -> Tuple[List[Image.Image], str]:
-    tm = library.term_for_today()
-    num = library.TERMS.index(tm) + 1
+    tm = _fresh("term", library.TERMS, lambda x: x["term"], lambda x: x["term"])
+    num = len(history.titles("term")) + 1
     specs = [
         lambda p, t: premium.cover(f"FINANCE WORD #{num}", ["Jargon", "buster"],
                                    tm["term"], t, hero="book"),
@@ -142,7 +142,8 @@ def build_term() -> Tuple[List[Image.Image], str]:
 
 # --- This or That (engagement) -------------------------------------------
 def build_thisorthat() -> Tuple[List[Image.Image], str]:
-    to = library.this_or_that_for_today()
+    to = _fresh("thisorthat", library.THIS_OR_THAT, _pair_key,
+                lambda x: f"{x['a']} or {x['b']}")
     specs = [
         lambda p, t: premium.cover("THIS OR THAT", ["This", "or that?"],
                                    to["context"], t, hero="scale"),
@@ -726,9 +727,61 @@ def build_tara() -> Tuple[List[Image.Image], str]:
 
 
 # ===========================================================================
-# Evergreen save/share formats (content in evergreen.py). Educational only:
-# no named securities, no recommendations, hypothetical maths clearly labelled.
+# Evergreen save/share formats. Content comes from the hand-written library
+# (evergreen.py / library.py) first; once every library item for a format has
+# been posted, ai_writer.py writes a brand-new topic. history.py records what
+# was posted so nothing repeats. Educational only: no named securities, no
+# recommendations, hypothetical maths clearly labelled.
 # ===========================================================================
+import ai_writer
+import history
+
+
+class NoFreshContent(Exception):
+    """No unused content left for this post type (library + AI exhausted)."""
+
+
+# The item the current build used; posts.build() records it in history.
+_CURRENT: Dict = {}
+_HEADLINES: List[str] = []
+
+
+def _headlines() -> List[str]:
+    if not _HEADLINES:
+        try:
+            _HEADLINES.extend(h.title for h in news.get_headlines(limit=25))
+        except Exception as exc:
+            print(f"[warn] headlines unavailable: {exc}")
+    return _HEADLINES
+
+
+def _use(ptype: str, key: str, title: str, source: str) -> None:
+    _CURRENT.clear()
+    _CURRENT.update(type=ptype, key=key, title=title, source=source)
+
+
+def _tuples(rows, fields):
+    return [tuple(r[f] for f in fields) if isinstance(r, dict) else tuple(r)
+            for r in rows]
+
+
+def _fresh(ptype: str, items: list, keyfn, titlefn) -> Dict:
+    """First unused library item, else a new AI-written one."""
+    for it in items:
+        if not history.is_used(keyfn(it)):
+            _use(ptype, keyfn(it), titlefn(it), "library")
+            return dict(it)
+    d = ai_writer.generate(ptype, headlines=_headlines())
+    if d:
+        _use(ptype, d["key"], titlefn(d), "ai")
+        return d
+    raise NoFreshContent(ptype)
+
+
+def _title_key(it) -> str:
+    return " ".join(it["title"])
+
+
 _ILLUSTRATIVE = ("Illustration only: assumes a constant {r}% yearly return. Real "
                  "returns vary and can be negative. Not a promise of returns.")
 
@@ -739,8 +792,7 @@ def _inr(x: float) -> str:
         return f"₹{x / 1e7:.2f} Cr"
     if x >= 1e5:
         return f"₹{x / 1e5:.1f} L"
-    s = f"{int(round(x)):,}"
-    return "₹" + s
+    return f"₹{int(round(x)):,}"
 
 
 def _sip_fv(monthly: float, years: int, annual_pct: float, step_up_pct: float = 0) -> float:
@@ -756,7 +808,7 @@ def _sip_fv(monthly: float, years: int, annual_pct: float, step_up_pct: float = 
 
 def _list_post(kicker, title_lines, sub, heading, items, caption_head, tags,
                icon="check", hero="check"):
-    items = list(items)
+    items = _tuples(items, ("a", "b"))
     half = (len(items) + 1) // 2
     pages = [items[:half], items[half:]] if len(items) > 4 else [items]
     specs = [lambda p, t: premium.cover(kicker, title_lines, sub, t, hero=hero)]
@@ -771,55 +823,61 @@ def _list_post(kicker, title_lines, sub, heading, items, caption_head, tags,
 
 
 def build_checklist() -> Tuple[List[Image.Image], str]:
-    c = evergreen.pick(evergreen.CHECKLISTS)
+    c = _fresh("checklist", evergreen.CHECKLISTS, _title_key, _title_key)
     premium.set_topic(c["topic"])
-    return _list_post(c["kicker"], c["title"], c["sub"], "The checklist", c["items"],
-                      "\U0001F4CB " + " ".join(c["title"]), "#checklist #moneytips")
+    return _list_post(c.get("kicker", "CHECKLIST"), c["title"], c["sub"], "The checklist",
+                      c["items"], "\U0001F4CB " + " ".join(c["title"]),
+                      "#checklist #moneytips")
 
 
 def build_myths() -> Tuple[List[Image.Image], str]:
-    m = evergreen.pick(evergreen.MYTHS)
+    m = _fresh("myths", evergreen.MYTHS, _title_key, _title_key)
     premium.set_topic(m["topic"])
-    return _list_post(m["kicker"], m["title"], m["sub"], "Myth vs reality"
-                      if m["kicker"] == "MONEY MYTHS" else "The mistakes", m["items"],
-                      "\U0001F6AB " + " ".join(m["title"]), "#moneymyths #investingtips",
-                      icon="warning", hero="warning")
+    kicker = m.get("kicker", "MONEY MYTHS")
+    return _list_post(kicker, m["title"], m["sub"],
+                      "Myth vs reality" if kicker == "MONEY MYTHS" else "The mistakes",
+                      m["items"], "\U0001F6AB " + " ".join(m["title"]),
+                      "#moneymyths #investingtips", icon="warning", hero="warning")
 
 
 def build_ipoguide() -> Tuple[List[Image.Image], str]:
-    g = evergreen.pick(evergreen.IPO_GUIDES)
+    g = _fresh("ipoguide", evergreen.IPO_GUIDES, _title_key, _title_key)
     premium.set_topic(g["topic"])
-    return _list_post("IPO 101", g["title"], g["sub"], g["heading"], g["items"],
-                      "\U0001F4C8 " + " ".join(g["title"])
+    return _list_post("IPO 101", g["title"], g["sub"], g.get("heading", "How it works"),
+                      g["items"], "\U0001F4C8 " + " ".join(g["title"])
                       + "\n\nThis explains the process only. It is not a view on any IPO.",
                       "#ipo #ipo101 #investingbasics", icon="check", hero="building")
 
 
 def build_explainer() -> Tuple[List[Image.Image], str]:
-    e = evergreen.pick(evergreen.EXPLAINERS)
+    e = _fresh("explainer", evergreen.EXPLAINERS, _title_key, _title_key)
     premium.set_topic(e["topic"])
+    you = _tuples(e["you"], ("a", "b", "icon"))
     specs = [
         lambda p, t: premium.cover("WHAT IT MEANS", e["title"],
                                    "Explained in 60 seconds", t, hero="newspaper"),
         lambda p, t: premium.text_block("The basics", f"When {e['event']}", e["what"],
                                         p, t, body_size=44),
-        lambda p, t: premium.section("What it means for you",
-                                     [(a, b, ic) for a, b, ic in e["you"]], p, t),
+        lambda p, t: premium.section("What it means for you", list(you), p, t),
         lambda p, t: premium.text_block("Your move", "One thing to check",
                                         e["tip"], p, t, body_size=46),
         lambda p, t: premium.outro(p, t),
     ]
-    body = "\n".join(f"• {a}: {b}" for a, b, _ in e["you"])
+    body = "\n".join(f"• {a}: {b}" for a, b, _ in you)
     caption = (f"\U0001F4F0 {' '.join(e['title'])}\n\n{e['what']}\n\nWhat it means for "
-               f"you:\n{body}\n\n\U0001F449 {e['tip']}\n\nSend this to someone with a "
-               f"loan or FD." + _footer_caption("#rbi #economyexplained #moneynews"))
+               f"you:\n{body}\n\n\U0001F449 {e['tip']}\n\nSend this to someone who "
+               f"should know." + _footer_caption("#economyexplained #moneynews"))
     return _assemble(specs), caption
 
 
+def _pair_key(it) -> str:
+    return " vs ".join(sorted([it["a"].lower(), it["b"].lower()]))
+
+
 def build_compare() -> Tuple[List[Image.Image], str]:
-    c = evergreen.pick(evergreen.COMPARISONS)
+    c = _fresh("compare", evergreen.COMPARISONS, _pair_key, _title_key)
     premium.set_topic(c["topic"])
-    rows = c["rows"]
+    rows = _tuples(c["rows"], ("aspect", "va", "vb"))
     specs = [
         lambda p, t: premium.cover("COMPARE", c["title"], "Side by side, no jargon",
                                    t, hero="scale"),
@@ -837,50 +895,90 @@ def build_compare() -> Tuple[List[Image.Image], str]:
     return _assemble(specs), caption
 
 
-# ₹ calculations — rotate through four worked examples.
-_CALC_KINDS = ["double", "delay", "stepup", "inflation"]
+def _calc_variants():
+    """Every distinct worked example, in a fixed order. Each has a unique key,
+    so the calculation post never repeats (several hundred combinations)."""
+    out = []
+    for yrs in (20, 15, 25, 10, 30):
+        for lo, hi in ((5000, 10000), (2000, 5000), (10000, 20000), (3000, 6000),
+                       (1000, 3000), (15000, 25000)):
+            out.append(("double", lo, hi, yrs))
+    for amt in (5000, 2000, 10000, 3000, 1000, 15000):
+        for delay in (5, 3, 10, 7):
+            out.append(("delay", amt, delay, 25))
+    for amt in (5000, 2000, 10000, 3000):
+        for step in (10, 5, 15):
+            for yrs in (20, 15, 25):
+                out.append(("stepup", amt, step, yrs))
+    for spend in (100000, 50000, 30000, 200000):
+        for infl in (6, 5, 7):
+            out.append(("inflation", spend, infl, 30))
+    # Round-robin across the four kinds so consecutive calc posts differ.
+    kinds = {}
+    for v in out:
+        kinds.setdefault(v[0], []).append(v)
+    groups, mixed = list(kinds.values()), []
+    for i in range(max(len(g) for g in groups)):
+        mixed += [g[i] for g in groups if i < len(g)]
+    return mixed
 
 
 def build_calc() -> Tuple[List[Image.Image], str]:
-    kind = evergreen.pick(_CALC_KINDS)
+    variants = [v for v in _calc_variants()
+                if not history.is_used("calc:" + ":".join(map(str, v)))]
+    if not variants:
+        raise NoFreshContent("calc")
+    kind, p1, p2, p3 = v = variants[0]
     R = 12
     note = _ILLUSTRATIVE.format(r=R)
     if kind == "double":
         premium.set_topic("coins growth plant savings")
-        a, b = _sip_fv(5000, 20, R), _sip_fv(10000, 20, R)
-        title, sub = ["₹5k vs ₹10k SIP", "over 20 years"], "Same time, double the habit"
-        bars = [("₹5k/mo", a, _inr(a)), ("₹10k/mo", b, _inr(b))]
-        stat = ("THE DIFFERENCE", _inr(b - a), "Extra wealth from ₹5,000 more a month")
-        insight = (f"You invest ₹12 L more over 20 years, but the gap at the end is "
-                   f"{_inr(b - a)}, because compounding works on every extra rupee.")
+        lo, hi, yrs = p1, p2, p3
+        a, b = _sip_fv(lo, yrs, R), _sip_fv(hi, yrs, R)
+        title = [f"{_inr(lo)} vs {_inr(hi)}", f"SIP, {yrs} years"]
+        sub = "Same time, bigger habit"
+        bars = [(f"{_inr(lo)}/mo", a, _inr(a)), (f"{_inr(hi)}/mo", b, _inr(b))]
+        stat = ("THE DIFFERENCE", _inr(b - a), f"Extra wealth from {_inr(hi - lo)} more a month")
+        insight = (f"You invest {_inr((hi - lo) * 12 * yrs)} more over {yrs} years, but "
+                   f"the gap at the end is {_inr(b - a)}, because compounding works on "
+                   f"every extra rupee.")
     elif kind == "delay":
         premium.set_topic("clock time money hourglass")
-        a, b = _sip_fv(5000, 35, R), _sip_fv(5000, 30, R)
-        title, sub = ["What a 5-year delay", "really costs you"], "₹5,000 a month till age 60"
-        bars = [("Start at 25", a, _inr(a)), ("Start at 30", b, _inr(b))]
-        stat = ("COST OF WAITING", _inr(a - b), "Lost by starting 5 years later")
-        insight = (f"Waiting 5 years means only ₹3 L less invested, but about "
-                   f"{_inr(a - b)} less at 60. The early years compound the longest.")
+        amt, delay, start = p1, p2, p3
+        a, b = _sip_fv(amt, 60 - start, R), _sip_fv(amt, 60 - start - delay, R)
+        title = [f"What a {delay}-year", "delay costs you"]
+        sub = f"{_inr(amt)} a month till age 60"
+        bars = [(f"Start at {start}", a, _inr(a)),
+                (f"Start at {start + delay}", b, _inr(b))]
+        stat = ("COST OF WAITING", _inr(a - b), f"Lost by starting {delay} years later")
+        insight = (f"Waiting {delay} years means only {_inr(amt * 12 * delay)} less "
+                   f"invested, but about {_inr(a - b)} less at 60. The early years "
+                   f"compound the longest.")
     elif kind == "stepup":
         premium.set_topic("stairs steps growth")
-        a, b = _sip_fv(5000, 20, R), _sip_fv(5000, 20, R, step_up_pct=10)
-        title, sub = ["Flat SIP vs", "step-up SIP"], "Raise your SIP 10% every year"
-        bars = [("Flat ₹5k", a, _inr(a)), ("10% step-up", b, _inr(b))]
-        stat = ("THE STEP-UP EDGE", _inr(b - a), "Extra from raising the SIP with your salary")
-        insight = ("Raising the SIP a little each year, in line with pay hikes, "
+        amt, step, yrs = p1, p2, p3
+        a, b = _sip_fv(amt, yrs, R), _sip_fv(amt, yrs, R, step_up_pct=step)
+        title = ["Flat SIP vs", f"{step}% step-up"]
+        sub = f"{_inr(amt)} a month for {yrs} years"
+        bars = [(f"Flat {_inr(amt)}", a, _inr(a)), (f"{step}% step-up", b, _inr(b))]
+        stat = ("THE STEP-UP EDGE", _inr(b - a), "Extra from raising the SIP every year")
+        insight = (f"Raising the SIP by {step}% each year, in line with pay hikes, "
                    f"grows the final corpus to {_inr(b)} vs {_inr(a)}.")
-    else:  # inflation
+    else:
         premium.set_topic("grocery shopping cart prices")
-        R = 6
-        note = ("Illustration only: assumes a constant 6% yearly inflation. Actual "
-                "inflation varies.")
-        vals = [(f"{y} yrs", 100000 * (1 + R / 100) ** y) for y in (0, 10, 20, 30)]
-        title, sub = ["₹1 lakh of expenses", "in the future"], "What inflation does over time"
-        bars = [(lbl, v, _inr(v)) for lbl, v in vals]
-        bars[0] = ("Today", 100000, "₹1.0 L")
-        stat = ("IN 30 YEARS", _inr(vals[-1][1]), "Needed to buy what ₹1 lakh buys today")
-        insight = ("Plan goals in future rupees. A retirement number that looks big today "
+        spend, infl, horizon = p1, p2, p3
+        note = (f"Illustration only: assumes a constant {infl}% yearly inflation. "
+                f"Actual inflation varies.")
+        vals = [(f"{y} yrs", spend * (1 + infl / 100) ** y) for y in (0, 10, 20, horizon)]
+        title = [f"{_inr(spend)} expenses", "in the future"]
+        sub = f"What {infl}% inflation does over time"
+        bars = [("Today" if i == 0 else lbl, val, _inr(val))
+                for i, (lbl, val) in enumerate(vals)]
+        stat = (f"IN {horizon} YEARS", _inr(vals[-1][1]),
+                f"Needed to buy what {_inr(spend)} buys today")
+        insight = ("Plan goals in future rupees. A number that looks big today "
                    "may cover far less later.")
+    _use("calc", "calc:" + ":".join(map(str, v)), " ".join(title), "computed")
     specs = [
         lambda p, t: premium.cover("DO THE MATHS", title, sub, t, hero="rupee"),
         lambda p, t: premium.bar_slide(" ".join(title), bars, note, p, t),
@@ -897,12 +995,12 @@ def build_calc() -> Tuple[List[Image.Image], str]:
 
 
 def build_situation() -> Tuple[List[Image.Image], str]:
-    s = evergreen.pick(evergreen.SITUATIONS)
+    s = _fresh("situation", evergreen.SITUATIONS, _title_key, _title_key)
     premium.set_topic(s["topic"])
-    if s["kind"] == "steps":
+    if s.get("kind", "steps") == "steps":
         return _list_post("REAL LIFE MONEY", s["title"], s["sub"], "The plan",
                           s["items"], "\U0001F4BC " + " ".join(s["title"]),
-                          "#firstsalary #moneyhabits", icon="target", hero="target")
+                          "#moneyhabits #personalfinance", icon="target", hero="target")
     sal = s["salary"]
     bars = [(name, sal * pct / 100, _inr(sal * pct / 100)) for name, pct, _ in s["split"]]
     cards = [(f"{name} · {pct}% · {_inr(sal * pct / 100)}", desc, ic)
@@ -921,34 +1019,56 @@ def build_situation() -> Tuple[List[Image.Image], str]:
     return _assemble(specs), caption
 
 
+# Index-level charts only (no individual securities). Each (index, last
+# complete year, window) is used once.
+_CHART_INDICES = [("^NSEI", "Nifty 50"), ("^BSESN", "Sensex"),
+                  ("^NSEBANK", "Nifty Bank"), ("^CNXIT", "Nifty IT")]
+
+
 def build_chart() -> Tuple[List[Image.Image], str]:
-    """Nifty 50 calendar-year price returns, using only years that ended at least
-    ~3 months ago (SEBI education carve-out). Index level only, no securities."""
+    """Calendar-year price returns of an Indian index, using only years that
+    ended at least ~3 months ago (SEBI education carve-out)."""
     import yfinance as yf
     from datetime import timedelta
     cutoff = date.today() - timedelta(days=92)
     last_year = cutoff.year - 1 if cutoff < date(cutoff.year, 12, 31) else cutoff.year
-    hist = yf.Ticker("^NSEI").history(start=f"{last_year - 10}-12-01",
-                                      end=f"{last_year + 1}-01-05", interval="1d")
-    if hist.empty:
-        raise RuntimeError("chart: no Nifty history; refusing to post without data")
-    closes = hist["Close"].groupby(hist.index.year).last()
-    years = [y for y in range(last_year - 7, last_year + 1) if y in closes and y - 1 in closes]
-    rets = [(str(y), (closes[y] / closes[y - 1] - 1) * 100) for y in years]
-    if len(rets) < 5:
-        raise RuntimeError("chart: not enough complete years of data")
+    for window in (8, 6, 10):
+        for ticker, name in _CHART_INDICES:
+            key = f"chart:{ticker}:{last_year}:{window}"
+            if history.is_used(key):
+                continue
+            try:
+                hist = yf.Ticker(ticker).history(start=f"{last_year - window - 1}-12-01",
+                                                 end=f"{last_year + 1}-01-05",
+                                                 interval="1d")
+            except Exception as exc:
+                print(f"[warn] chart {ticker}: {exc}")
+                continue
+            if hist.empty:
+                continue
+            closes = hist["Close"].groupby(hist.index.year).last()
+            years = [y for y in range(last_year - window + 1, last_year + 1)
+                     if y in closes and y - 1 in closes]
+            if len(years) < 5:
+                continue
+            _use("chart", key, f"{name}, year by year ({years[0]}-{years[-1]})", "data")
+            return _chart_post(name, hist, closes, years)
+    raise NoFreshContent("chart")
+
+
+def _chart_post(name, hist, closes, years):
     premium.set_topic("stock market chart screen")
+    rets = [(str(y), (closes[y] / closes[y - 1] - 1) * 100) for y in years]
     bars = [(y[2:] if len(rets) > 6 else y, r, f"{r:+.0f}%") for y, r in rets]
     worst = min(rets, key=lambda x: x[1])
     best = max(rets, key=lambda x: x[1])
     down = sum(1 for _, r in rets if r < 0)
-    # Deepest fall from a running peak within each calendar year.
     dd = {}
     for y in years:
         c = hist["Close"][hist.index.year == y]
         dd[y] = ((c / c.cummax()) - 1).min() * 100
     dd_year = min(dd, key=dd.get)
-    src = ("Nifty 50 calendar-year price returns (excl. dividends). Source: NSE via "
+    src = (f"{name} calendar-year price returns (excl. dividends). Source: NSE/BSE via "
            "Yahoo Finance. Past performance doesn't guarantee future results.")
     if down:
         yearly = (f"The index ended lower in {down} of {len(rets)} years; the worst was "
@@ -960,17 +1080,17 @@ def build_chart() -> Tuple[List[Image.Image], str]:
                f"from its high at one point. Short-term falls are normal; your time "
                f"horizon matters more than any single year.")
     specs = [
-        lambda p, t: premium.cover("ONE CHART", ["Nifty 50,", "year by year"],
+        lambda p, t: premium.cover("ONE CHART", [f"{name},", "year by year"],
                                    f"{rets[0][0]}–{rets[-1][0]}: the ups and downs", t,
                                    hero="bar_chart"),
-        lambda p, t: premium.bar_slide("Nifty 50: yearly returns", bars, src, p, t),
+        lambda p, t: premium.bar_slide(f"{name}: yearly returns", bars, src, p, t),
         lambda p, t: premium.text_block("What it shows", "Volatility is normal",
                                         insight, p, t, body_size=44),
         lambda p, t: premium.outro(p, t),
     ]
     lines = "\n".join(f"• {y}: {r:+.1f}%" for y, r in rets)
-    caption = (f"\U0001F4CA Nifty 50, year by year\n\n{lines}\n\n{insight}\n\n{src}"
-               + _footer_caption("#nifty50 #longterminvesting #datastory"))
+    caption = (f"\U0001F4CA {name}, year by year\n\n{lines}\n\n{insight}\n\n{src}"
+               + _footer_caption("#longterminvesting #datastory #indianstockmarket"))
     return _assemble(specs), caption
 
 
@@ -1017,17 +1137,6 @@ DAILY_ROTATION = ["calc", "checklist", "compare", "myths", "explainer",
                   "situation", "chart", "ipoguide"]
 
 
-def resolve_type(post_type: str) -> str:
-    if post_type == "auto-extra":
-        return EXTRA_ROTATION[date.today().weekday()]
-    if post_type == "auto-daily":
-        return DAILY_ROTATION[date.today().timetuple().tm_yday % len(DAILY_ROTATION)]
-    if post_type not in POST_TYPES:
-        raise ValueError(f"Unknown post type: {post_type}. "
-                         f"Choices: {', '.join(POST_TYPES)} or auto-extra / auto-daily")
-    return post_type
-
-
 # Pexels search query per post type: drives the cover photo and the photo
 # panels/circles on inner slides (premium.py). Unlisted types use the default.
 PHOTO_TOPICS = {
@@ -1049,9 +1158,45 @@ PHOTO_TOPICS = {
 DEFAULT_PHOTO_TOPIC = "personal finance money india"
 
 
+def _rotation(post_type: str) -> List[str]:
+    """Candidate types in priority order. Auto slots start at today's type and
+    fall through the rest of the rotation if a type has nothing fresh left."""
+    if post_type == "auto-extra":
+        days = [EXTRA_ROTATION[(date.today().weekday() + i) % 7] for i in range(7)]
+        return list(dict.fromkeys(days))
+    if post_type == "auto-daily":
+        i = date.today().timetuple().tm_yday % len(DAILY_ROTATION)
+        return DAILY_ROTATION[i:] + DAILY_ROTATION[:i]
+    if post_type not in POST_TYPES:
+        raise ValueError(f"Unknown post type: {post_type}. "
+                         f"Choices: {', '.join(POST_TYPES)} or auto-extra / auto-daily")
+    return [post_type]
+
+
+def resolve_type(post_type: str) -> str:
+    return _rotation(post_type)[0]
+
+
+LAST_TYPE = {"type": None}
+
+
 def build(post_type: str) -> Tuple[List[Image.Image], str]:
-    resolved = resolve_type(post_type)
-    premium.set_topic(PHOTO_TOPICS.get(resolved, DEFAULT_PHOTO_TOPIC))
-    images, caption = POST_TYPES[resolved]()
-    compliance.check(caption, f"{resolved} caption")
-    return images, caption
+    """Build a post, record its topic in history, and return (images, caption).
+    The concrete type used is in LAST_TYPE["type"]."""
+    for resolved in _rotation(post_type):
+        premium.set_topic(PHOTO_TOPICS.get(resolved, DEFAULT_PHOTO_TOPIC))
+        _CURRENT.clear()
+        try:
+            images, caption = POST_TYPES[resolved]()
+        except NoFreshContent:
+            print(f"[info] no fresh content for {resolved}; trying next type")
+            continue
+        compliance.check(caption, f"{resolved} caption")
+        if _CURRENT:
+            history.record(resolved, _CURRENT["key"], _CURRENT["title"],
+                           _CURRENT["source"])
+            print(f"[info] topic: {_CURRENT['title']} ({_CURRENT['source']})")
+        LAST_TYPE["type"] = resolved
+        return images, caption
+    raise NoFreshContent(f"nothing fresh left for {post_type}; add library content "
+                         f"or set ANTHROPIC_API_KEY so new topics can be written")

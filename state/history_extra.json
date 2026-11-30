@@ -1,0 +1,88 @@
+{
+ "entries": [
+  {
+   "date": "2026-08-22",
+   "type": "quiz",
+   "key": "whatdoesipostandfor",
+   "title": "What does 'IPO' stand for?",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-08-22",
+   "type": "term",
+   "key": "peratio",
+   "title": "P/E ratio",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-08-22",
+   "type": "thisorthat",
+   "key": "lumpsumvssip",
+   "title": "SIP or Lump sum",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-08-23",
+   "type": "quiz",
+   "key": "whichisgenerallythelowestrisk",
+   "title": "Which is generally the LOWEST-risk?",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-08-23",
+   "type": "term",
+   "key": "dividendyield",
+   "title": "Dividend yield",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-08-23",
+   "type": "thisorthat",
+   "key": "indexfundsvsindividualstocks",
+   "title": "Index funds or Individual stocks",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-08-25",
+   "type": "quiz",
+   "key": "whatdoesacompanysmarketcapmeasure",
+   "title": "What does a company's 'market cap' measure?",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-08-26",
+   "type": "term",
+   "key": "bullvsbear",
+   "title": "Bull vs Bear",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-08-27",
+   "type": "thisorthat",
+   "key": "activefundsvspassivefunds",
+   "title": "Active funds or Passive funds",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-09-17",
+   "type": "thisorthat",
+   "key": "equityvsgold",
+   "title": "Gold or Equity",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-09-24",
+   "type": "thisorthat",
+   "key": "largecapvssmallcap",
+   "title": "Large-cap or Small-cap",
+   "source": "seeded"
+  },
+  {
+   "date": "2026-10-01",
+   "type": "thisorthat",
+   "key": "investfirstvssavefirst",
+   "title": "Save first or Invest first",
+   "source": "seeded"
+  }
+ ]
+}

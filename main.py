@@ -28,16 +28,17 @@ def _date_slug() -> str:
 def _run_dir(post_type: str) -> str:
     # Concrete type in the folder name so recap + extra never collide, and so
     # generate/publish agree on the path.
-    concrete = posts.resolve_type(post_type)
-    return os.path.join(config.OUTPUT_DIR, f"{_date_slug()}_{concrete}")
+    # Auto slots get a fixed folder (the concrete type can fall through the
+    # rotation at generate time, so publish can't recompute it).
+    name = post_type[5:] if post_type.startswith("auto-") else post_type
+    return os.path.join(config.OUTPUT_DIR, f"{_date_slug()}_{name}")
 
 
 def generate(post_type: str) -> str:
     out_dir = _run_dir(post_type)
-    concrete = posts.resolve_type(post_type)
-    print(f"Building post type: {concrete}")
-
     images, caption = posts.build(post_type)
+    concrete = posts.LAST_TYPE["type"]
+    print(f"Built post type: {concrete}")
     paths = render.save_images(images, out_dir)
 
     with open(os.path.join(out_dir, "caption.txt"), "w", encoding="utf-8") as f:
