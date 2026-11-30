@@ -13,8 +13,10 @@ from PIL import Image
 import os
 from datetime import date as _date
 
+import compliance
 import config
 import content
+import evergreen
 import festival
 import funds
 import library
@@ -27,7 +29,7 @@ HASHTAGS = " ".join(content.HASHTAGS)
 
 def _footer_caption(extra_tags: str = "") -> str:
     tags = HASHTAGS + (" " + extra_tags if extra_tags else "")
-    return (f"\nFollow {config.BRAND_HANDLE} for daily market content. "
+    return (f"\nFollow {config.BRAND_HANDLE} for simple, everyday money lessons. "
             f"More at {config.BRAND_WEBSITE}\n\n{config.DISCLAIMER}\n\n{tags}")
 
 
@@ -122,8 +124,9 @@ def build_quiz() -> Tuple[List[Image.Image], str]:
 # --- Jargon buster / term of the day -------------------------------------
 def build_term() -> Tuple[List[Image.Image], str]:
     tm = library.term_for_today()
+    num = library.TERMS.index(tm) + 1
     specs = [
-        lambda p, t: premium.cover("TERM OF THE DAY", ["Jargon", "buster"],
+        lambda p, t: premium.cover(f"FINANCE WORD #{num}", ["Jargon", "buster"],
                                    tm["term"], t, hero="book"),
         lambda p, t: premium.text_block("What it means", tm["term"], tm["def"],
                                         p, t, body_size=48),
@@ -131,7 +134,7 @@ def build_term() -> Tuple[List[Image.Image], str]:
                                         p, t, body_size=46),
         lambda p, t: premium.outro(p, t),
     ]
-    caption = (f"\U0001F4D8 Jargon buster — {tm['term']}\n\n{tm['def']}\n\n"
+    caption = (f"\U0001F4D8 Finance Word #{num}: {tm['term']}\n\n{tm['def']}\n\n"
                f"Example: {tm['eg']}\n\nSave this for later \U0001F516"
                + _footer_caption("#investing101 #financeeducation"))
     return _assemble(specs), caption
@@ -722,7 +725,264 @@ def build_tara() -> Tuple[List[Image.Image], str]:
     return _assemble(specs), caption
 
 
+# ===========================================================================
+# Evergreen save/share formats (content in evergreen.py). Educational only:
+# no named securities, no recommendations, hypothetical maths clearly labelled.
+# ===========================================================================
+_ILLUSTRATIVE = ("Illustration only: assumes a constant {r}% yearly return. Real "
+                 "returns vary and can be negative. Not a promise of returns.")
+
+
+def _inr(x: float) -> str:
+    """Indian-style rupee formatting with lakh / crore shorthand."""
+    if x >= 1e7:
+        return f"₹{x / 1e7:.2f} Cr"
+    if x >= 1e5:
+        return f"₹{x / 1e5:.1f} L"
+    s = f"{int(round(x)):,}"
+    return "₹" + s
+
+
+def _sip_fv(monthly: float, years: int, annual_pct: float, step_up_pct: float = 0) -> float:
+    """Future value of a monthly SIP (paid at the start of each month)."""
+    r = annual_pct / 100 / 12
+    fv, amt = 0.0, monthly
+    for m in range(years * 12):
+        if m and m % 12 == 0:
+            amt *= 1 + step_up_pct / 100
+        fv = (fv + amt) * (1 + r)
+    return fv
+
+
+def _list_post(kicker, title_lines, sub, heading, items, caption_head, tags,
+               icon="check", hero="check"):
+    items = list(items)
+    half = (len(items) + 1) // 2
+    pages = [items[:half], items[half:]] if len(items) > 4 else [items]
+    specs = [lambda p, t: premium.cover(kicker, title_lines, sub, t, hero=hero)]
+    for chunk in pages:
+        specs.append(lambda p, t, c=chunk: premium.section(
+            heading, [(a, b, icon) for a, b in c], p, t))
+    specs.append(lambda p, t: premium.outro(p, t))
+    body = "\n".join(f"✅ {a} — {b}" for a, b in items)
+    caption = (f"{caption_head}\n\n{body}\n\nSave this for later \U0001F516 and send it "
+               f"to someone who needs it." + _footer_caption(tags))
+    return _assemble(specs), caption
+
+
+def build_checklist() -> Tuple[List[Image.Image], str]:
+    c = evergreen.pick(evergreen.CHECKLISTS)
+    premium.set_topic(c["topic"])
+    return _list_post(c["kicker"], c["title"], c["sub"], "The checklist", c["items"],
+                      "\U0001F4CB " + " ".join(c["title"]), "#checklist #moneytips")
+
+
+def build_myths() -> Tuple[List[Image.Image], str]:
+    m = evergreen.pick(evergreen.MYTHS)
+    premium.set_topic(m["topic"])
+    return _list_post(m["kicker"], m["title"], m["sub"], "Myth vs reality"
+                      if m["kicker"] == "MONEY MYTHS" else "The mistakes", m["items"],
+                      "\U0001F6AB " + " ".join(m["title"]), "#moneymyths #investingtips",
+                      icon="warning", hero="warning")
+
+
+def build_ipoguide() -> Tuple[List[Image.Image], str]:
+    g = evergreen.pick(evergreen.IPO_GUIDES)
+    premium.set_topic(g["topic"])
+    return _list_post("IPO 101", g["title"], g["sub"], g["heading"], g["items"],
+                      "\U0001F4C8 " + " ".join(g["title"])
+                      + "\n\nThis explains the process only. It is not a view on any IPO.",
+                      "#ipo #ipo101 #investingbasics", icon="check", hero="building")
+
+
+def build_explainer() -> Tuple[List[Image.Image], str]:
+    e = evergreen.pick(evergreen.EXPLAINERS)
+    premium.set_topic(e["topic"])
+    specs = [
+        lambda p, t: premium.cover("WHAT IT MEANS", e["title"],
+                                   "Explained in 60 seconds", t, hero="newspaper"),
+        lambda p, t: premium.text_block("The basics", f"When {e['event']}", e["what"],
+                                        p, t, body_size=44),
+        lambda p, t: premium.section("What it means for you",
+                                     [(a, b, ic) for a, b, ic in e["you"]], p, t),
+        lambda p, t: premium.text_block("Your move", "One thing to check",
+                                        e["tip"], p, t, body_size=46),
+        lambda p, t: premium.outro(p, t),
+    ]
+    body = "\n".join(f"• {a}: {b}" for a, b, _ in e["you"])
+    caption = (f"\U0001F4F0 {' '.join(e['title'])}\n\n{e['what']}\n\nWhat it means for "
+               f"you:\n{body}\n\n\U0001F449 {e['tip']}\n\nSend this to someone with a "
+               f"loan or FD." + _footer_caption("#rbi #economyexplained #moneynews"))
+    return _assemble(specs), caption
+
+
+def build_compare() -> Tuple[List[Image.Image], str]:
+    c = evergreen.pick(evergreen.COMPARISONS)
+    premium.set_topic(c["topic"])
+    rows = c["rows"]
+    specs = [
+        lambda p, t: premium.cover("COMPARE", c["title"], "Side by side, no jargon",
+                                   t, hero="scale"),
+        lambda p, t: premium.versus(c["a"], c["b"], p, t),
+        lambda p, t: premium.compare_slide(c["a"], c["b"], rows[:2], p, t),
+        lambda p, t: premium.compare_slide(c["a"], c["b"], rows[2:], p, t),
+        lambda p, t: premium.text_block("Bottom line", "It depends on you", c["take"],
+                                        p, t, body_size=46),
+        lambda p, t: premium.outro(p, t),
+    ]
+    body = "\n".join(f"• {asp}: {c['a']} — {va} | {c['b']} — {vb}"
+                     for asp, va, vb in rows)
+    caption = (f"⚖️ {c['a']} vs {c['b']}\n\n{body}\n\n{c['take']}\n\nWhich one do "
+               f"you use? Comment below \U0001F447" + _footer_caption("#compare #personalfinance"))
+    return _assemble(specs), caption
+
+
+# ₹ calculations — rotate through four worked examples.
+_CALC_KINDS = ["double", "delay", "stepup", "inflation"]
+
+
+def build_calc() -> Tuple[List[Image.Image], str]:
+    kind = evergreen.pick(_CALC_KINDS)
+    R = 12
+    note = _ILLUSTRATIVE.format(r=R)
+    if kind == "double":
+        premium.set_topic("coins growth plant savings")
+        a, b = _sip_fv(5000, 20, R), _sip_fv(10000, 20, R)
+        title, sub = ["₹5k vs ₹10k SIP", "over 20 years"], "Same time, double the habit"
+        bars = [("₹5k/mo", a, _inr(a)), ("₹10k/mo", b, _inr(b))]
+        stat = ("THE DIFFERENCE", _inr(b - a), "Extra wealth from ₹5,000 more a month")
+        insight = (f"You invest ₹12 L more over 20 years, but the gap at the end is "
+                   f"{_inr(b - a)}, because compounding works on every extra rupee.")
+    elif kind == "delay":
+        premium.set_topic("clock time money hourglass")
+        a, b = _sip_fv(5000, 35, R), _sip_fv(5000, 30, R)
+        title, sub = ["What a 5-year delay", "really costs you"], "₹5,000 a month till age 60"
+        bars = [("Start at 25", a, _inr(a)), ("Start at 30", b, _inr(b))]
+        stat = ("COST OF WAITING", _inr(a - b), "Lost by starting 5 years later")
+        insight = (f"Waiting 5 years means only ₹3 L less invested, but about "
+                   f"{_inr(a - b)} less at 60. The early years compound the longest.")
+    elif kind == "stepup":
+        premium.set_topic("stairs steps growth")
+        a, b = _sip_fv(5000, 20, R), _sip_fv(5000, 20, R, step_up_pct=10)
+        title, sub = ["Flat SIP vs", "step-up SIP"], "Raise your SIP 10% every year"
+        bars = [("Flat ₹5k", a, _inr(a)), ("10% step-up", b, _inr(b))]
+        stat = ("THE STEP-UP EDGE", _inr(b - a), "Extra from raising the SIP with your salary")
+        insight = ("Raising the SIP a little each year, in line with pay hikes, "
+                   f"grows the final corpus to {_inr(b)} vs {_inr(a)}.")
+    else:  # inflation
+        premium.set_topic("grocery shopping cart prices")
+        R = 6
+        note = ("Illustration only: assumes a constant 6% yearly inflation. Actual "
+                "inflation varies.")
+        vals = [(f"{y} yrs", 100000 * (1 + R / 100) ** y) for y in (0, 10, 20, 30)]
+        title, sub = ["₹1 lakh of expenses", "in the future"], "What inflation does over time"
+        bars = [(lbl, v, _inr(v)) for lbl, v in vals]
+        bars[0] = ("Today", 100000, "₹1.0 L")
+        stat = ("IN 30 YEARS", _inr(vals[-1][1]), "Needed to buy what ₹1 lakh buys today")
+        insight = ("Plan goals in future rupees. A retirement number that looks big today "
+                   "may cover far less later.")
+    specs = [
+        lambda p, t: premium.cover("DO THE MATHS", title, sub, t, hero="rupee"),
+        lambda p, t: premium.bar_slide(" ".join(title), bars, note, p, t),
+        lambda p, t: premium.stat_slide(stat[0], stat[1], stat[2], note, p, t),
+        lambda p, t: premium.text_block("The takeaway", "Why this happens", insight,
+                                        p, t, body_size=44),
+        lambda p, t: premium.outro(p, t),
+    ]
+    lines = "\n".join(f"• {lbl}: {disp}" for lbl, _, disp in bars)
+    caption = (f"\U0001F9EE {' '.join(title)}\n\n{lines}\n\n{insight}\n\n{note}\n\n"
+               f"Save this and share it with a friend who keeps saying 'later' \U0001F516"
+               + _footer_caption("#sip #compounding #moneymath"))
+    return _assemble(specs), caption
+
+
+def build_situation() -> Tuple[List[Image.Image], str]:
+    s = evergreen.pick(evergreen.SITUATIONS)
+    premium.set_topic(s["topic"])
+    if s["kind"] == "steps":
+        return _list_post("REAL LIFE MONEY", s["title"], s["sub"], "The plan",
+                          s["items"], "\U0001F4BC " + " ".join(s["title"]),
+                          "#firstsalary #moneyhabits", icon="target", hero="target")
+    sal = s["salary"]
+    bars = [(name, sal * pct / 100, _inr(sal * pct / 100)) for name, pct, _ in s["split"]]
+    cards = [(f"{name} · {pct}% · {_inr(sal * pct / 100)}", desc, ic)
+             for (name, pct, desc), ic in zip(s["split"], ["building", "spark", "piggy"])]
+    specs = [
+        lambda p, t: premium.cover("REAL LIFE MONEY", s["title"], s["sub"], t, hero="pie"),
+        lambda p, t: premium.bar_slide(f"{_inr(sal)} a month, split", bars,
+                                       "A starting point, not a rule. Adjust for rent, "
+                                       "city and dependants.", p, t),
+        lambda p, t: premium.section("Where it goes", cards, p, t),
+        lambda p, t: premium.outro(p, t),
+    ]
+    body = "\n".join(f"• {c[0]} — {c[1]}" for c in cards)
+    caption = (f"\U0001F4B0 {' '.join(s['title'])}\n\n{body}\n\nTag a friend who just got "
+               f"their first salary \U0001F447" + _footer_caption("#budgeting #503020rule"))
+    return _assemble(specs), caption
+
+
+def build_chart() -> Tuple[List[Image.Image], str]:
+    """Nifty 50 calendar-year price returns, using only years that ended at least
+    ~3 months ago (SEBI education carve-out). Index level only, no securities."""
+    import yfinance as yf
+    from datetime import timedelta
+    cutoff = date.today() - timedelta(days=92)
+    last_year = cutoff.year - 1 if cutoff < date(cutoff.year, 12, 31) else cutoff.year
+    hist = yf.Ticker("^NSEI").history(start=f"{last_year - 10}-12-01",
+                                      end=f"{last_year + 1}-01-05", interval="1d")
+    if hist.empty:
+        raise RuntimeError("chart: no Nifty history; refusing to post without data")
+    closes = hist["Close"].groupby(hist.index.year).last()
+    years = [y for y in range(last_year - 7, last_year + 1) if y in closes and y - 1 in closes]
+    rets = [(str(y), (closes[y] / closes[y - 1] - 1) * 100) for y in years]
+    if len(rets) < 5:
+        raise RuntimeError("chart: not enough complete years of data")
+    premium.set_topic("stock market chart screen")
+    bars = [(y[2:] if len(rets) > 6 else y, r, f"{r:+.0f}%") for y, r in rets]
+    worst = min(rets, key=lambda x: x[1])
+    best = max(rets, key=lambda x: x[1])
+    down = sum(1 for _, r in rets if r < 0)
+    # Deepest fall from a running peak within each calendar year.
+    dd = {}
+    for y in years:
+        c = hist["Close"][hist.index.year == y]
+        dd[y] = ((c / c.cummax()) - 1).min() * 100
+    dd_year = min(dd, key=dd.get)
+    src = ("Nifty 50 calendar-year price returns (excl. dividends). Source: NSE via "
+           "Yahoo Finance. Past performance doesn't guarantee future results.")
+    if down:
+        yearly = (f"The index ended lower in {down} of {len(rets)} years; the worst was "
+                  f"{worst[0]} ({worst[1]:+.0f}%).")
+    else:
+        yearly = (f"Every one of these {len(rets)} years ended higher, but returns ranged "
+                  f"from {worst[1]:+.0f}% ({worst[0]}) to {best[1]:+.0f}% ({best[0]}).")
+    insight = (f"{yearly} Even so, in {dd_year} it fell about {abs(dd[dd_year]):.0f}% "
+               f"from its high at one point. Short-term falls are normal; your time "
+               f"horizon matters more than any single year.")
+    specs = [
+        lambda p, t: premium.cover("ONE CHART", ["Nifty 50,", "year by year"],
+                                   f"{rets[0][0]}–{rets[-1][0]}: the ups and downs", t,
+                                   hero="bar_chart"),
+        lambda p, t: premium.bar_slide("Nifty 50: yearly returns", bars, src, p, t),
+        lambda p, t: premium.text_block("What it shows", "Volatility is normal",
+                                        insight, p, t, body_size=44),
+        lambda p, t: premium.outro(p, t),
+    ]
+    lines = "\n".join(f"• {y}: {r:+.1f}%" for y, r in rets)
+    caption = (f"\U0001F4CA Nifty 50, year by year\n\n{lines}\n\n{insight}\n\n{src}"
+               + _footer_caption("#nifty50 #longterminvesting #datastory"))
+    return _assemble(specs), caption
+
+
 POST_TYPES: Dict[str, Callable[[], Tuple[List[Image.Image], str]]] = {
+    "checklist": build_checklist,
+    "myths": build_myths,
+    "explainer": build_explainer,
+    "compare": build_compare,
+    "calc": build_calc,
+    "situation": build_situation,
+    "chart": build_chart,
+    "ipoguide": build_ipoguide,
     "tara": build_tara,
     "ipo": build_ipo,
     "iponews": build_iponews,
@@ -743,14 +1003,18 @@ POST_TYPES: Dict[str, Callable[[], Tuple[List[Image.Image], str]]] = {
     "sip": build_sip,
 }
 
+# Second daily post: light engagement formats (quiz, jargon series, this-or-that).
 EXTRA_ROTATION = {
-    0: "global", 1: "quiz", 2: "fundfocus", 3: "thisorthat", 4: "news",
-    5: "fundfocus", 6: "term",
+    0: "quiz", 1: "term", 2: "thisorthat", 3: "quiz", 4: "term",
+    5: "thisorthat", 6: "term",
 }
 
-# Main daily slot (replaces the market recap): cycles IPO news, mutual-fund
-# info, and market news. Rotates by day-of-year so all three appear in turn.
-DAILY_ROTATION = ["iponews", "mutualfunds", "news"]
+# Main daily slot: evergreen save/share formats (see evergreen.py). Rotates by
+# day-of-year. Live-headline types (news, iponews) and single-fund spotlights
+# (fundfocus) are left out of rotation: they're closer to SEBI's line for an
+# unregistered account. They can still be run manually by name.
+DAILY_ROTATION = ["calc", "checklist", "compare", "myths", "explainer",
+                  "situation", "chart", "ipoguide"]
 
 
 def resolve_type(post_type: str) -> str:
@@ -764,5 +1028,30 @@ def resolve_type(post_type: str) -> str:
     return post_type
 
 
+# Pexels search query per post type: drives the cover photo and the photo
+# panels/circles on inner slides (premium.py). Unlisted types use the default.
+PHOTO_TOPICS = {
+    "iponews": "stock exchange trading screen",
+    "ipo": "stock market bull bell ringing",
+    "news": "business newspaper finance",
+    "global": "world map stock market",
+    "mutualfunds": "investment growth savings plant coins",
+    "fundfocus": "investment portfolio planning",
+    "sip": "coins jar savings growth",
+    "sipvsno": "piggy bank savings",
+    "reitinvit": "modern office building real estate",
+    "quiz": "student studying notebook bright",
+    "term": "notebook study finance",
+    "thisorthat": "decision choice two paths",
+    "recap": "stock market chart screen",
+    "augmont": "gold bars",
+}
+DEFAULT_PHOTO_TOPIC = "personal finance money india"
+
+
 def build(post_type: str) -> Tuple[List[Image.Image], str]:
-    return POST_TYPES[resolve_type(post_type)]()
+    resolved = resolve_type(post_type)
+    premium.set_topic(PHOTO_TOPICS.get(resolved, DEFAULT_PHOTO_TOPIC))
+    images, caption = POST_TYPES[resolved]()
+    compliance.check(caption, f"{resolved} caption")
+    return images, caption

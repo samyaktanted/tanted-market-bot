@@ -10,6 +10,8 @@ from xml.etree import ElementTree as ET
 
 import requests
 
+import compliance
+
 # Public RSS feeds. Add/remove as you like.
 FEEDS = [
     ("Economic Times",
@@ -47,7 +49,7 @@ def get_headlines(limit: int = 5) -> List[Headline]:
             for item in root.iter("item"):
                 title = _clean(item.findtext("title", ""))
                 link = _clean(item.findtext("link", ""))
-                if title:
+                if title and not compliance.is_advice(title):
                     got.append(Headline(title=title, source=source, link=link))
         except Exception as exc:
             print(f"[warn] feed {source} failed: {exc}")
