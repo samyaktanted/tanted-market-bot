@@ -83,6 +83,13 @@
    "key": "investfirstvssavefirst",
    "title": "Save first or Invest first",
    "source": "seeded"
+  },
+  {
+   "date": "2026-12-01",
+   "type": "term",
+   "key": "bluechipstock",
+   "title": "Blue-chip stock",
+   "source": "library"
   }
  ]
 }
