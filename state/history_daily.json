@@ -6,6 +6,13 @@
    "key": "calcstepup50001020",
    "title": "Flat SIP vs step-up SIP",
    "source": "seeded"
+  },
+  {
+   "date": "2026-12-02",
+   "type": "calc",
+   "key": "calcdouble50001000020",
+   "title": "₹5,000 vs ₹10,000 SIP, 20 years",
+   "source": "computed"
   }
  ]
 }
