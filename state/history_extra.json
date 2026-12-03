@@ -90,6 +90,13 @@
    "key": "bluechipstock",
    "title": "Blue-chip stock",
    "source": "library"
+  },
+  {
+   "date": "2026-12-03",
+   "type": "quiz",
+   "key": "whatdoesnifty50represent",
+   "title": "What does 'Nifty 50' represent?",
+   "source": "library"
   }
  ]
 }
