@@ -13,6 +13,13 @@
    "key": "calcdouble50001000020",
    "title": "₹5,000 vs ₹10,000 SIP, 20 years",
    "source": "computed"
+  },
+  {
+   "date": "2026-12-03",
+   "type": "checklist",
+   "key": "7checksbeforeterminsurance",
+   "title": "7 checks before term insurance",
+   "source": "library"
   }
  ]
 }
