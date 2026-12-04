@@ -20,6 +20,13 @@
    "key": "7checksbeforeterminsurance",
    "title": "7 checks before term insurance",
    "source": "library"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "compare",
+   "key": "debtfundvsfd",
+   "title": "FD vs debt fund Which fits you?",
+   "source": "library"
   }
  ]
 }
