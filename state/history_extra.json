@@ -97,6 +97,13 @@
    "key": "whatdoesnifty50represent",
    "title": "What does 'Nifty 50' represent?",
    "source": "library"
+  },
+  {
+   "date": "2026-12-04",
+   "type": "term",
+   "key": "marketcap",
+   "title": "Market cap",
+   "source": "library"
   }
  ]
 }
