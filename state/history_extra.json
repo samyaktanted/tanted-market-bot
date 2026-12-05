@@ -104,6 +104,13 @@
    "key": "marketcap",
    "title": "Market cap",
    "source": "library"
+  },
+  {
+   "date": "2026-12-05",
+   "type": "term",
+   "key": "volatility",
+   "title": "Volatility",
+   "source": "library"
   }
  ]
 }
