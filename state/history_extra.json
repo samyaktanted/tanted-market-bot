@@ -111,6 +111,13 @@
    "key": "volatility",
    "title": "Volatility",
    "source": "library"
+  },
+  {
+   "date": "2026-12-06",
+   "type": "term",
+   "key": "liquidity",
+   "title": "Liquidity",
+   "source": "library"
   }
  ]
 }
