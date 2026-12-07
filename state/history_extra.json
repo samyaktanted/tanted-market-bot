@@ -118,6 +118,13 @@
    "key": "liquidity",
    "title": "Liquidity",
    "source": "library"
+  },
+  {
+   "date": "2026-12-07",
+   "type": "quiz",
+   "key": "abullmarketmeanspricesaregenerally",
+   "title": "A 'bull market' means prices are generally…",
+   "source": "library"
   }
  ]
 }
