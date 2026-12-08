@@ -125,6 +125,13 @@
    "key": "abullmarketmeanspricesaregenerally",
    "title": "A 'bull market' means prices are generally…",
    "source": "library"
+  },
+  {
+   "date": "2026-12-08",
+   "type": "quiz",
+   "key": "whatisadividend",
+   "title": "What is a 'dividend'?",
+   "source": "library"
   }
  ]
 }
