@@ -34,6 +34,13 @@
    "key": "chartnsei20258",
    "title": "Nifty 50, year by year (2018-2025)",
    "source": "data"
+  },
+  {
+   "date": "2026-12-08",
+   "type": "chart",
+   "key": "chartbsesn20258",
+   "title": "Sensex, year by year (2018-2025)",
+   "source": "data"
   }
  ]
 }
