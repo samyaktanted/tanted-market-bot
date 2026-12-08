@@ -27,6 +27,13 @@
    "key": "debtfundvsfd",
    "title": "FD vs debt fund Which fits you?",
    "source": "library"
+  },
+  {
+   "date": "2026-12-08",
+   "type": "chart",
+   "key": "chartnsei20258",
+   "title": "Nifty 50, year by year (2018-2025)",
+   "source": "data"
   }
  ]
 }
