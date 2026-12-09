@@ -132,6 +132,13 @@
    "key": "whatisadividend",
    "title": "What is a 'dividend'?",
    "source": "library"
+  },
+  {
+   "date": "2026-12-09",
+   "type": "quiz",
+   "key": "sipininvestingstandsfor",
+   "title": "'SIP' in investing stands for…",
+   "source": "library"
   }
  ]
 }
