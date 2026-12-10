@@ -41,6 +41,13 @@
    "key": "chartbsesn20258",
    "title": "Sensex, year by year (2018-2025)",
    "source": "data"
+  },
+  {
+   "date": "2026-12-10",
+   "type": "calc",
+   "key": "calcdelay5000525",
+   "title": "What a 5-year delay costs you",
+   "source": "computed"
   }
  ]
 }
