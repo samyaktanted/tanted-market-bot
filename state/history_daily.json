@@ -48,6 +48,13 @@
    "key": "calcdelay5000525",
    "title": "What a 5-year delay costs you",
    "source": "computed"
+  },
+  {
+   "date": "2026-12-11",
+   "type": "checklist",
+   "key": "emergencyfundchecklist",
+   "title": "Emergency fund checklist",
+   "source": "library"
   }
  ]
 }
