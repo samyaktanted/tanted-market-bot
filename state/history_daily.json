@@ -55,6 +55,13 @@
    "key": "emergencyfundchecklist",
    "title": "Emergency fund checklist",
    "source": "library"
+  },
+  {
+   "date": "2026-12-12",
+   "type": "compare",
+   "key": "elssvsppf",
+   "title": "ELSS vs PPF Tax-saving face-off",
+   "source": "library"
   }
  ]
 }
