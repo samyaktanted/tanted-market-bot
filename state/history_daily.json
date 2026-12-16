@@ -69,6 +69,13 @@
    "key": "50000salarytrythissplit",
    "title": "₹50,000 salary? Try this split",
    "source": "library"
+  },
+  {
+   "date": "2026-12-16",
+   "type": "chart",
+   "key": "chartnsebank20258",
+   "title": "Nifty Bank, year by year (2018-2025)",
+   "source": "data"
   }
  ]
 }
