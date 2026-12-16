@@ -76,6 +76,13 @@
    "key": "chartnsebank20258",
    "title": "Nifty Bank, year by year (2018-2025)",
    "source": "data"
+  },
+  {
+   "date": "2026-12-16",
+   "type": "chart",
+   "key": "chartcnxit20258",
+   "title": "Nifty IT, year by year (2018-2025)",
+   "source": "data"
   }
  ]
 }
