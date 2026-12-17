@@ -83,6 +83,13 @@
    "key": "chartcnxit20258",
    "title": "Nifty IT, year by year (2018-2025)",
    "source": "data"
+  },
+  {
+   "date": "2026-12-17",
+   "type": "ipoguide",
+   "key": "howtoapplyforanipo",
+   "title": "How to apply for an IPO",
+   "source": "library"
   }
  ]
 }
