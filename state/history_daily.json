@@ -90,6 +90,13 @@
    "key": "howtoapplyforanipo",
    "title": "How to apply for an IPO",
    "source": "library"
+  },
+  {
+   "date": "2026-12-18",
+   "type": "calc",
+   "key": "calcinflation100000630",
+   "title": "₹1.0 L expenses in the future",
+   "source": "computed"
   }
  ]
 }
