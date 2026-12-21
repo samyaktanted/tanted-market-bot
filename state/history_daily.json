@@ -97,6 +97,13 @@
    "key": "calcinflation100000630",
    "title": "₹1.0 L expenses in the future",
    "source": "computed"
+  },
+  {
+   "date": "2026-12-21",
+   "type": "myths",
+   "key": "5mistakesnewmfinvestorsmake",
+   "title": "5 mistakes new MF investors make",
+   "source": "library"
   }
  ]
 }
