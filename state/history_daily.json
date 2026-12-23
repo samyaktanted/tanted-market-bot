@@ -111,6 +111,13 @@
    "key": "rbicutrateswhatchanges",
    "title": "RBI cut rates. What changes?",
    "source": "library"
+  },
+  {
+   "date": "2026-12-23",
+   "type": "situation",
+   "key": "gotyourfirstsalarydothis",
+   "title": "Got your first salary? Do this",
+   "source": "library"
   }
  ]
 }
